@@ -185,7 +185,7 @@
   <div class="dash">
     <div class="dash-left">
       <div class="card src-card">
-        <div class="src-head" data-t="srcHead">いまの領域</div>
+        <div class="src-head" data-t="srcHead">今の領域</div>
         <div class="src-name" id="srcName">—</div>
         <div class="src-sub"><span>CML</span> <b id="lvCml">—</b> <span data-t="ioPhase">Io位相</span> <b id="lvIo">—</b></div>
       </div>
@@ -409,7 +409,7 @@
       local: '現地時刻', lookEl: '木星の仰角', lookAz: ' / 方位角', sun: '太陽の高度', dist: '木星の距離', au: 'au',
       day: '☀ 昼', twilight: '🌆 薄明', night: '🌙 夜', partNight: '🌙 一部が夜',
       legTrack: z => `この日の動き（${z}）`, legSel: '目標の時間帯', useUt: 'UT で表示', axIo: 'Io Phase',
-      srcHead: 'いまの領域', srcHeadSim: 'この時刻の領域', ioPhase: 'Io位相', unnamed: '領域外', belowHorizon: '地平線の下',
+      srcHead: '今の領域', srcHeadSim: 'この時刻の領域', ioPhase: 'Io位相', unnamed: '領域外', belowHorizon: '地平線の下',
       rise: '木星の出', transit: '南中', set: '木星の入', nowTime: '現在', simTime: '選択',
       mute: '🔇 消音', muted: '🔊 解除',
       start: '開始', stop: '停止', status: '📢 状況',
@@ -439,7 +439,7 @@
       sayToEnd: m => `終了まであと${m}分`, sayEnd: e => `${srcText(e)}の時間帯が終わりました`,
       sayStart: e => `カウントダウンを開始します。目標は${srcText(e)}です`,
       sayStartIn: e => `いま、${srcText(e)}の時間帯の中です。終了まで${durText(e.end - Date.now())}です`,
-      sayNow: (c, i, r, el) => `いま、CMLは${c}度、イオ位相は${i}度、${r ? r + 'の領域' : '領域外'}です。木星は${el > 0 ? `仰角${el}度` : '地平線の下'}です。`,
+      sayNow: (c, i, r, el) => `いま、CMLは${c}度、Io Phaseは${i}度、${r ? r + 'の領域' : '領域外'}です。木星は${el > 0 ? `仰角${el}度` : '地平線の下'}です。`,
       sayNext: e => Date.now() < e.start ? `目標の${srcText(e)}まで、${durText(e.start - Date.now())}です` : `${srcText(e)}の終了まで、${durText(e.end - Date.now())}です`,
     },
     en: {
@@ -475,7 +475,7 @@
       sayToEnd: m => `${pl(m, 'minute')} to the end`, sayEnd: e => `${srcText(e)} has ended.`,
       sayStart: e => `Starting countdown. The target is ${srcText(e)}.`,
       sayStartIn: e => `In ${srcText(e)} now. It ends in ${durText(e.end - Date.now())}.`,
-      sayNow: (c, i, r, el) => `C M L is ${c} degrees, Io phase is ${i} degrees, ${r ? `region ${r}` : 'no named region'}. Jupiter is ${el > 0 ? `at ${el} degrees elevation` : 'below the horizon'}. `,
+      sayNow: (c, i, r, el) => `CML is ${c} degrees, Io phase is ${i} degrees, ${r ? `region ${r}` : 'no named region'}. Jupiter is ${el > 0 ? `at ${el} degrees elevation` : 'below the horizon'}. `,
       sayNext: e => Date.now() < e.start ? `${srcText(e)} starts in ${durText(e.start - Date.now())}.` : `${srcText(e)} ends in ${durText(e.end - Date.now())}.`,
     },
   };
@@ -554,7 +554,7 @@
     }
   }
   function spokenText(text) {
-    if (LANG === 'ja') return text.replace(/non-/g, 'ノン').replace(/Io-([ABC])/g, (_, k) => 'イオ' + { A: 'エー', B: 'ビー', C: 'シー' }[k]).replace(/CML/g, 'シーエムエル');
+    if (LANG === 'ja') return text.replace(/non-/g, 'ノン').replace(/Io-([ABC])/g, (_, k) => 'イオ' + { A: 'エー', B: 'ビー', C: 'シー' }[k]).replace(/CML/g, 'シーエムエル').replace(/Io Phase/g, 'イオ フェーズ');
     return text.replace(/Io-([ABC])/g, 'Io $1').replace(/\d+/g, d => numWords(Number(d)));
   }
   let lastSay = null;        // { gen: () => 文, icon }（言語を切り替えたら作り直す）
