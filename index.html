@@ -130,6 +130,8 @@
     .obs-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 13px; color: #c8ccf0; }
     .obs-row .where { flex: 1; min-width: 150px; }
     .obs-row .where b { color: #eef0ff; }
+    .day-row { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0 2px; font-size: 13px; color: #c8ccf0; }
+    .day-row input { width: 16px; height: 16px; }
     .pass { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 8px; background: #0b0b20; border: 1px solid #22224a; border-radius: 8px; }
     .pass.sel { border-color: #2563eb; background: #131840; }
     .pass .when { flex: 1; min-width: 0; }
@@ -244,6 +246,7 @@
       <button id="homeBtn" class="small-btn" data-t="backHome">高知高専に戻す</button>
     </div>
     <div class="warn" id="geoWarn"></div>
+    <label class="day-row"><input type="checkbox" id="hideDay"><span id="hideDayText"></span></label>
     <div id="passList"></div>
   </div>
 
@@ -254,7 +257,7 @@
       <li>上の図の色は電波の出やすさの目安です（赤いほど出やすい）。木星の印がいまの位置、白い線がその日の動き、数字は時刻です。図に触れると、その場所の CML・Io位相・領域名を表示します。</li>
       <li>白い枠が Io-A・Io-B・Io-C の領域です。枠の外は non-Io-A などと表示します。</li>
       <li>一覧は、木星が Io-A・B・C の領域に入り、しかも観測地点の地平線より上にある時間帯です（14 日間、10 分以上のもの）。タップすると、カウントダウンの目標を切り替えられます。</li>
-      <li>確率による予測なので、領域に入っても必ず電波が出るとは限りません。昼は電離層や混信の影響を受けやすく、🌙 夜の時間帯が受信に向いています。</li>
+      <li>確率による予測なので、領域に入っても必ず電波が出るとは限りません。昼は電離層や混信の影響を受けやすく、🌙 夜の時間帯が受信に向いています。そのため、全体が昼の時間帯は、はじめは一覧に表示しません。「☀ 昼は表示しない」のチェックを外すと表示します。</li>
       <li>「開始」を押すと、目標の 5 分前から 10 秒ごとに「あと○秒」と読み上げます。時間帯に入った後は 10 分ごと、最後の 5 分は 1 分ごとに、終了までの時間を読み上げます。</li>
       <li>「📢 状況」を押すと、いまの CML・Io位相・領域と、目標までの時間を読み上げます。</li>
       <li>「日時を選ぶ」で、過去や未来の位置を調べられます（1900〜2050 年）。カウントダウンは常に現在時刻で動きます。</li>
@@ -270,7 +273,7 @@
       <li>Colors on the map show how likely emission is (red = most likely). The Jupiter marker is the current position, the white line is the track for the day, and the numbers are times. Touch the map to read the CML, Io phase and region at that point.</li>
       <li>The white boxes are the Io-A, Io-B and Io-C regions. Outside the boxes the region is shown as non-Io-A and so on.</li>
       <li>The list shows periods when Jupiter is in the Io-A, B or C region and above the horizon at the observer (14 days, 10 minutes or longer). Tap one to make it the countdown target.</li>
-      <li>This is a statistical prediction: emission is not guaranteed. Daytime reception suffers from the ionosphere and interference, so 🌙 night periods are better.</li>
+      <li>This is a statistical prediction: emission is not guaranteed. Daytime reception suffers from the ionosphere and interference, so 🌙 night periods are better. Periods entirely in daytime are hidden at first; uncheck “☀ Hide daytime” to show them.</li>
       <li>After “Start”, the remaining seconds are announced every 10 seconds from 5 minutes before the target. During the period, the time to the end is announced every 10 minutes, and every minute in the last 5 minutes.</li>
       <li>“📢 Status” announces the current CML, Io phase and region, and the time to the target.</li>
       <li>Use “Choose a time” to look at past or future positions (1900–2050). The countdown always runs on the current time.</li>
@@ -423,7 +426,7 @@
       obsPoint: '📍 観測地点：', geo: '📍 現在地', locating: '取得中…', backHome: '高知高専に戻す', home: '高知高専', here: '現在地',
       passTitle: (n, z) => `Io-A・B・C の予測（${n}・${DAYS} 日間・${z}）`,
       obsText: (n, la, lo) => `${n}（${la}, ${lo}）`,
-      noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, passDate: ms => `${md(ms)}（${'日月火水木金土'[P(ms).getUTCDay()]}）`,
+      noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, hideDay: n => `☀ 昼は表示しない（${n} 件）`, passDate: ms => `${md(ms)}（${'日月火水木金土'[P(ms).getUTCDay()]}）`,
       passDir: e => `${durText(e.end - e.start)}・最大仰角 ${e.maxEl.toFixed(0)}°（${dir(e.maxAz)}）`, nowTag: 'いま',
       alertNoPass: '目標の時間帯がありません',
       sleepUnsupported: '※ この端末は画面スリープ防止に未対応です。自動ロック（画面消灯）を長めにしてください。',
@@ -460,7 +463,7 @@
       obsPoint: '📍 Observer: ', geo: '📍 My location', locating: 'Locating…', backHome: 'Back to NIT Kochi College', home: 'NIT Kochi College', here: 'My location',
       passTitle: (n, z) => `Io-A / B / C forecast (${n} · ${DAYS} days · ${z})`,
       obsText: (n, la, lo) => `${n} (${la}, ${lo})`,
-      noPass: `No periods in the next ${DAYS} days`, passDate: ms => `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[P(ms).getUTCDay()]} ${md(ms)}`,
+      noPass: `No periods in the next ${DAYS} days`, hideDay: n => `☀ Hide daytime (${n})`, passDate: ms => `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[P(ms).getUTCDay()]} ${md(ms)}`,
       passDir: e => `${durText(e.end - e.start)} · max elev ${e.maxEl.toFixed(0)}° (${dir(e.maxAz)})`, nowTag: 'Now',
       alertNoPass: 'There is no target period',
       sleepUnsupported: '※ This device cannot keep the screen awake. Set the auto-lock (screen timeout) to a longer value.',
@@ -650,6 +653,11 @@
     });
   }
   let allEvents = [];
+  // 「昼は表示しない」：時間帯の全体が昼のものを、一覧とカウントダウンの目標から外す（既定はオン）
+  const DAY_KEY = 'jupiter-radio-tracker-hide-day';
+  let hideDay = true;
+  try { hideDay = localStorage.getItem(DAY_KEY) !== '0'; } catch (e) {}
+  const shownEvents = () => hideDay ? allEvents.filter(e => e.light !== 'day') : allEvents;
 
   // ---------- キャンバス ----------
   function prep(canvas, W, H) {            // Retina でにじまないよう devicePixelRatio 倍で描く
@@ -916,9 +924,10 @@
 
   // ---------- 一覧と目標 ----------
   function renderEvents() {
-    const now = Date.now(), el = $('passList');
-    if (!allEvents.length) { el.innerHTML = `<div class="no-data">${t('noPass')}</div>`; return; }
-    el.innerHTML = allEvents.map((e, i) => `<div class="pass${e === target ? ' sel' : ''}" data-i="${i}" role="button" tabindex="0">
+    const now = Date.now(), el = $('passList'), list = shownEvents();
+    $('hideDayText').textContent = t('hideDay', allEvents.filter(e => e.light === 'day').length);
+    if (!list.length) { el.innerHTML = `<div class="no-data">${t('noPass')}</div>`; return; }
+    el.innerHTML = list.map((e, i) => `<div class="pass${e === target ? ' sel' : ''}" data-i="${i}" role="button" tabindex="0">
         <div class="src" style="color:${REGIONS[e.key].color}">${srcText(e)}</div>
         <div class="when">
           <div class="d">${t('passDate', e.start)}${e.start <= now ? `<span class="tag now">${t('nowTag')}</span>` : ''}<span class="tag ${e.light === 'day' ? '' : 'night'}">${t(e.light)}</span></div>
@@ -927,12 +936,12 @@
         </div>
         <canvas data-size="64"></canvas>
       </div>`).join('');
-    el.querySelectorAll('canvas').forEach((c, i) => drawMini(c, allEvents[i]));
+    el.querySelectorAll('canvas').forEach((c, i) => drawMini(c, list[i]));
   }
   function pickEvent(e) {
     const card = e.target.closest('.pass');
     if (!card || timer) return;            // カウントダウン中は切り替えない
-    target = allEvents[Number(card.dataset.i)];
+    target = shownEvents()[Number(card.dataset.i)];
     renderEvents(); showTarget(); refresh();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -945,9 +954,18 @@
     computedAt = Date.now();
     const old = target;
     allEvents = computeEvents();
-    target = (old && allEvents.find(e => e.key === old.key && e.start < old.end && e.end > old.start)) || allEvents[0] || null;
+    const list = shownEvents();
+    target = (old && list.find(e => e.key === old.key && e.start < old.end && e.end > old.start)) || list[0] || null;
     renderEvents(); showTarget();
   }
+  $('hideDay').checked = hideDay;
+  $('hideDay').addEventListener('change', () => {
+    hideDay = $('hideDay').checked;
+    try { localStorage.setItem(DAY_KEY, hideDay ? '1' : '0'); } catch (e) {}
+    const list = shownEvents();
+    if (!list.includes(target)) target = list[0] || null;      // 目標が隠れたら、次の時間帯を目標にする
+    renderEvents(); showTarget(); refresh();
+  });
   function showTarget() { $('targetLabel').textContent = target ? t('label', target) : ''; showCount(); }
 
   // ---------- カウントダウン ----------
@@ -1000,7 +1018,7 @@
   }
   function lockUi(on) {
     $('startBtn').disabled = on; $('stopBtn').disabled = !on;
-    $('geoBtn').disabled = $('homeBtn').disabled = on;
+    $('geoBtn').disabled = $('homeBtn').disabled = $('hideDay').disabled = on;
     document.body.classList.toggle('running', on);
   }
   let restUntil = 0;                       // 終了の表示を 5 秒残してから次の目標へ
