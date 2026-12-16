@@ -388,8 +388,8 @@
   const pad = n => String(n).padStart(2, '0');
   // 時刻の表示は「UT で表示」に合わせる。P(ms) の getUTC○○ が表示用の年月日時分になる
   const UT_KEY = 'jupiter-radio-tracker-ut';
-  let useUT = false;
-  try { useUT = localStorage.getItem(UT_KEY) === '1'; } catch (e) {}
+  let useUT = LANG !== 'ja';   // 既定は英語なら UT、日本語なら現地時刻。チェックを変えたらそれを記憶する
+  try { const v = localStorage.getItem(UT_KEY); if (v) useUT = v === '1'; } catch (e) {}
   const P   = ms => new Date(useUT ? +ms : +ms - new Date(+ms).getTimezoneOffset() * 60000);
   const unP = v => useUT ? v : v + new Date(v + new Date(v).getTimezoneOffset() * 60000).getTimezoneOffset() * 60000;
   const md  = ms => { const d = P(ms); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; };
@@ -407,7 +407,7 @@
     ja: {
       local: '現地時刻', lookEl: '木星の仰角', lookAz: ' / 方位角', sun: '太陽の高度', dist: '木星の距離', au: 'au',
       day: '☀ 昼', twilight: '🌆 薄明', night: '🌙 夜', partNight: '🌙 一部が夜',
-      legTrack: z => `この日の動き（${z}）`, legSel: '目標の時間帯', useUt: 'UT で表示', axIo: 'Io位相',
+      legTrack: z => `この日の動き（${z}）`, legSel: '目標の時間帯', useUt: 'UT で表示', axIo: 'Io Phase',
       srcHead: 'いまの領域', srcHeadSim: 'この時刻の領域', ioPhase: 'Io位相', unnamed: '領域外', belowHorizon: '地平線の下',
       rise: '木星の出', transit: '南中', set: '木星の入', nowTime: '現在', simTime: '選択',
       mute: '🔇 消音', muted: '🔊 解除',
@@ -444,7 +444,7 @@
     en: {
       local: 'local time', lookEl: 'Jupiter elev', lookAz: ' / Az', sun: 'Sun altitude', dist: 'Distance', au: 'au',
       day: '☀ Day', twilight: '🌆 Twilight', night: '🌙 Night', partNight: '🌙 Partly night',
-      legTrack: z => `Track of the day (${z})`, legSel: 'Target', useUt: 'Use UT', axIo: 'Io phase',
+      legTrack: z => `Track of the day (${z})`, legSel: 'Target', useUt: 'Use UT', axIo: 'Io Phase',
       srcHead: 'Region now', srcHeadSim: 'Region at this time', ioPhase: 'Io', unnamed: 'No region', belowHorizon: 'below horizon',
       rise: 'Rise', transit: 'Transit', set: 'Set', nowTime: 'Now', simTime: 'Chosen',
       mute: '🔇 Mute', muted: '🔊 Unmute',
@@ -456,7 +456,7 @@
       dM: '−1 day', hM: '−1 h', mM: '−10 min', dP: '+1 day', hP: '+1 h', mP: '+10 min',
       curTime: 'Current time', backNow: 'Back to now', whenTitle: z => `Choose a time (${z})`,
       simText: s => `🕒 Showing ${s}`, ioCap: 'Jupiter and Io (from north)', earth: 'Earth',
-      obsPoint: '📍 Observer: ', geo: '📍 My location', locating: 'Locating…', backHome: 'Back to NIT Kochi', home: 'NIT Kochi', here: 'My location',
+      obsPoint: '📍 Observer: ', geo: '📍 My location', locating: 'Locating…', backHome: 'Back to NIT Kochi College', home: 'NIT Kochi College', here: 'My location',
       passTitle: (n, z) => `Io-A / B / C forecast (${n} · ${DAYS} days · ${z})`,
       obsText: (n, la, lo) => `${n} (${la}, ${lo})`,
       noPass: `No periods in the next ${DAYS} days`, passDate: ms => `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[P(ms).getUTCDay()]} ${md(ms)}`,
@@ -669,7 +669,7 @@
   const mapImg = new Image();
   mapImg.onload = () => { drawMap(); renderEvents(); };
   mapImg.src = 'map.png';                  // 360×360。1 画素 = 1°、左下が CML 0°・位相 0°
-  const PAD = { l: 37, r: 8, t: 8, b: 27 };  // 図の余白（目盛りの数字を外に出す）
+  const PAD = { l: 41, r: 8, t: 8, b: 32 };  // 図の余白（目盛りの数字を外に出す）
   const M = { ...PAD };                    // 実際の余白。図を小さくしたときは左右に均等に足す（fitMap）
   let touch = null, touchTimer = null;     // 図に触れた場所 { cml, io }
 
@@ -730,9 +730,9 @@
     ctx.beginPath();
     for (let v = 30; v < 360; v += 30) { ctx.moveTo(M.l - 3, Y(v)); ctx.lineTo(M.l, Y(v)); ctx.moveTo(X(v), M.t + ph); ctx.lineTo(X(v), M.t + ph + 3); }
     ctx.stroke();
-    ctx.fillStyle = '#9ca3d8';
-    ctx.fillText('CML – System III (1965) [°]', M.l + pw / 2, M.t + ph + 15);
-    ctx.save(); ctx.translate(M.l - 34, M.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(t('axIo') + ' [°]', 0, 0); ctx.restore();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11.5px sans-serif';
+    ctx.fillText('CML – System III (1965)', M.l + pw / 2, M.t + ph + 16);
+    ctx.save(); ctx.translate(M.l - 39, M.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(t('axIo'), 0, 0); ctx.restore();
 
     ctx.save();
     ctx.beginPath(); ctx.rect(M.l, M.t, pw, ph); ctx.clip();
@@ -1062,7 +1062,9 @@
   }
   document.querySelectorAll('.lang-sw button').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.lang === LANG) return;
-    try { localStorage.setItem(LANG_KEY, b.dataset.lang); } catch (e) {}
+    // 言語を選び直したら、時刻の表示もその言語の既定に戻す
+    useUT = b.dataset.lang !== 'ja'; $('useUt').checked = useUT;
+    try { localStorage.setItem(LANG_KEY, b.dataset.lang); localStorage.removeItem(UT_KEY); } catch (e) {}
     applyLang(b.dataset.lang);
   }));
 
