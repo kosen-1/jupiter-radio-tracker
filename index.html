@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -12,10 +12,10 @@
   <script>
     // 端末に合わせて案内文を出し分ける（Android 以外は iPhone 向けの文を表示）
     const IS_ANDROID = /Android/i.test(navigator.userAgent);
-    // 表示言語：保存した選択 → ブラウザの言語（日本語以外は英語）
+    // 表示言語：保存した選択があればそれ、なければ英語
     const LANG_KEY = 'jupiter-radio-tracker-lang';
-    let LANG = 'ja';
-    try { LANG = localStorage.getItem(LANG_KEY) || (/^ja/i.test(navigator.language || 'ja') ? 'ja' : 'en'); } catch (e) {}
+    let LANG = 'en';
+    try { LANG = localStorage.getItem(LANG_KEY) === 'ja' ? 'ja' : 'en'; } catch (e) {}
     document.documentElement.classList.add(IS_ANDROID ? 'android' : 'ios', 'lang-' + LANG);
     document.documentElement.lang = LANG;
   </script>
@@ -54,6 +54,7 @@
     /* 地図（CML–イオ位相図） */
     .map-card { padding: 0; overflow: hidden; position: relative; }
     #map { display: block; width: 100%; height: 280px; touch-action: pan-y; }   /* 実際の高さは fitMap() で、図が正方形になるように決める */
+    #svh { position: fixed; top: 0; left: 0; width: 0; height: 100vh; height: 100svh; visibility: hidden; pointer-events: none; }
     .sim-bar {
       display: none; align-items: center; gap: 8px; padding: 4px 10px;
       background: #3b2f07; color: #fcd34d; font-size: 12px; font-weight: 600;
@@ -97,17 +98,12 @@
     .countdown .target { font-size: 11px; color: #b0b6e0; line-height: 1.35; white-space: pre-line; }
     .countdown .last { font-size: 11px; color: #60a5fa; min-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    .opt-card { padding: 4px 8px 4px 10px; display: flex; align-items: center; gap: 10px; font-size: 12px; color: #c8ccf0; }
-    .opt-card label { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-    .opt-card input { width: 14px; height: 14px; }
-    .mute-btn { margin-left: auto; background: #1e1e45; color: #c8ccf0; border: 1px solid #3a3a7a; border-radius: 6px; font-size: 12px; padding: 3px 6px; white-space: nowrap; }
-    .mute-btn.on { background: #7f1d1d; border-color: #b91c1c; color: #fff; }
-
-    .btns { display: flex; gap: 8px; margin-bottom: 8px; }
-    .btns button { flex: 1; font-size: 16px; font-weight: 600; padding: 9px 6px; border: none; border-radius: 8px; color: #fff; }
-    #startBtn { background: #1d4ed8; flex: 2; }
+    .btns { display: flex; gap: 6px; margin-bottom: 8px; }
+    .btns button { flex: 1; font-size: 15px; font-weight: 600; padding: 9px 2px; white-space: nowrap; border: none; border-radius: 8px; color: #fff; }
+    #startBtn { background: #1d4ed8; flex: 1.2; }
     #stopBtn  { background: #7f1d1d; }
-    #statusBtn { background: #1e1e45; color: #c8ccf0; border: 1px solid #3a3a7a; font-size: 14px; }
+    #statusBtn, #muteBtn { background: #1e1e45; color: #c8ccf0; border: 1px solid #3a3a7a; font-size: 14px; flex: 1.2; }
+    #muteBtn.on { background: #7f1d1d; border-color: #b91c1c; color: #fff; }
     .btns button:disabled { background: #1e2a3a; color: #7c86a0; }
 
     .small-btn { background: #1e1e45; color: #c8ccf0; border: 1px solid #3a3a7a; border-radius: 6px; font-size: 13px; padding: 4px 10px; }
@@ -153,6 +149,7 @@
   </style>
 </head>
 <body>
+<div id="svh" aria-hidden="true"></div>
 <header>
   <h1><svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
     <defs><clipPath id="jc"><circle cx="20" cy="20" r="18"/></clipPath>
@@ -211,15 +208,11 @@
     </div>
   </div>
 
-  <div class="card opt-card">
-    <label><input type="checkbox" id="lastTen"><span data-t="lastTen">最後の10秒は毎秒</span></label>
-    <button id="muteBtn" class="mute-btn" aria-pressed="false" data-t="mute">🔇 消音</button>
-  </div>
-
   <div class="btns">
     <button id="startBtn" data-t="start">開始</button>
     <button id="stopBtn" disabled data-t="stop">停止</button>
     <button id="statusBtn" data-t="status">📢 状況</button>
+    <button id="muteBtn" aria-pressed="false" data-t="mute">🔇 消音</button>
   </div>
   <div class="warn" id="warn"></div>
 
@@ -417,7 +410,7 @@
       legTrack: z => `この日の動き（${z}）`, legSel: '目標の時間帯', useUt: 'UT で表示', axIo: 'Io位相',
       srcHead: 'いまの領域', srcHeadSim: 'この時刻の領域', ioPhase: 'Io位相', unnamed: '領域外', belowHorizon: '地平線の下',
       rise: '木星の出', transit: '南中', set: '木星の入', nowTime: '現在', simTime: '選択',
-      lastTen: '最後の10秒は毎秒', mute: '🔇 消音', muted: '🔇 消音中',
+      mute: '🔇 消音', muted: '🔊 解除',
       start: '開始', stop: '停止', status: '📢 状況',
       phaseInit: '計算しています…', idle: '始まるまで', idleIn: '時間帯の中（終わりまで）',
       waiting: '待機中\n5分前から読み上げ', counting: 'カウントダウン中', atStart: s => `📡 ${s} に入りました`,
@@ -454,7 +447,7 @@
       legTrack: z => `Track of the day (${z})`, legSel: 'Target', useUt: 'Use UT', axIo: 'Io phase',
       srcHead: 'Region now', srcHeadSim: 'Region at this time', ioPhase: 'Io', unnamed: 'No region', belowHorizon: 'below horizon',
       rise: 'Rise', transit: 'Transit', set: 'Set', nowTime: 'Now', simTime: 'Chosen',
-      lastTen: 'Last 10 s: every sec', mute: '🔇 Mute', muted: '🔇 Muted',
+      mute: '🔇 Mute', muted: '🔊 Unmute',
       start: 'Start', stop: 'Stop', status: '📢 Status',
       phaseInit: 'Computing…', idle: 'Until start', idleIn: 'In progress, until end',
       waiting: 'Waiting\nvoice from 5 min before', counting: 'Counting down', atStart: s => `📡 Now in ${s}`,
@@ -676,7 +669,8 @@
   const mapImg = new Image();
   mapImg.onload = () => { drawMap(); renderEvents(); };
   mapImg.src = 'map.png';                  // 360×360。1 画素 = 1°、左下が CML 0°・位相 0°
-  const M = { l: 37, r: 8, t: 8, b: 27 };  // 図の余白（目盛りの数字を外に出す）
+  const PAD = { l: 37, r: 8, t: 8, b: 27 };  // 図の余白（目盛りの数字を外に出す）
+  const M = { ...PAD };                    // 実際の余白。図を小さくしたときは左右に均等に足す（fitMap）
   let touch = null, touchTimer = null;     // 図に触れた場所 { cml, io }
 
   // 連続した点を 360° で折り返しながら線で結ぶ
@@ -728,7 +722,7 @@
     if (mapImg.naturalWidth) ctx.drawImage(mapImg, M.l, M.t, pw, ph);
 
     // 目盛り
-    ctx.font = '10px sans-serif'; ctx.fillStyle = '#b0b6e0'; ctx.strokeStyle = '#7880c8'; ctx.lineWidth = 1;
+    ctx.font = '10px sans-serif'; ctx.fillStyle = '#b0b6e0'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
     for (let v = 0; v <= 360; v += 60) ctx.fillText(v, M.l - 5, Math.max(M.t + 4, Math.min(M.t + ph - 4, Y(v))));
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -738,7 +732,7 @@
     ctx.stroke();
     ctx.fillStyle = '#9ca3d8';
     ctx.fillText('CML – System III (1965) [°]', M.l + pw / 2, M.t + ph + 15);
-    ctx.save(); ctx.translate(3, M.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(t('axIo') + ' [°]', 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(M.l - 34, M.t + ph / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(t('axIo') + ' [°]', 0, 0); ctx.restore();
 
     ctx.save();
     ctx.beginPath(); ctx.rect(M.l, M.t, pw, ph); ctx.clip();
@@ -765,11 +759,14 @@
       ctx.globalAlpha = p.ms < now ? 0.55 : 1;
       ctx.strokeStyle = ctx.fillStyle = '#fff';
       ctx.beginPath(); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke();
+      if (pw < 300 && i % 12) continue;      // 図が小さいときは、数字は 2 時間ごと（目盛りは 1 時間ごと）
       const below = y + 16 < M.t + ph;
       ctx.fillText(hm(p.ms), Math.max(M.l + 13, Math.min(M.l + pw - 13, x)), below ? y + 5 : y - 14);
     }
     ctx.globalAlpha = 1; ctx.shadowBlur = 0;
     ctx.restore();
+    // 図の外枠（中の線や文字に隠れないよう最後に描く）
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(M.l, M.t, pw, ph);
     drawJupiter(ctx, X(cur.cml), Y(cur.io), 9);
 
     // 触れた場所の値
@@ -968,9 +965,8 @@
     else setT($('phase'), !timer ? (inside ? 'idleIn' : 'idle') : inside ? 'toEnd' : rem <= LEAD_SEC ? 'counting' : 'waiting');
   }
   function buildEvents(e) {
-    const ev = [], fine = $('lastTen').checked;
+    const ev = [];
     for (let s = LEAD_SEC; s > 0; s -= STEP_SEC) ev.push({ at: e.start - s * 1000, say: () => t('sayRemain', s) });
-    if (fine) for (let s = 9; s > 0; s--) ev.push({ at: e.start - s * 1000, say: () => t('sayRemain', s) });
     ev.push({ at: e.start, say: () => t('sayIn', e) });
     for (let m = Math.floor((e.end - e.start) / 60000); m > 0; m--)
       if ((m % 10 === 0 || m <= 5) && e.end - m * 60000 - e.start > 10000) ev.push({ at: e.end - m * 60000, say: () => t('sayToEnd', m) });
@@ -1003,7 +999,7 @@
   }
   function lockUi(on) {
     $('startBtn').disabled = on; $('stopBtn').disabled = !on;
-    $('lastTen').disabled = $('geoBtn').disabled = $('homeBtn').disabled = on;
+    $('geoBtn').disabled = $('homeBtn').disabled = on;
     document.body.classList.toggle('running', on);
   }
   let restUntil = 0;                       // 終了の表示を 5 秒残してから次の目標へ
@@ -1071,10 +1067,20 @@
   }));
 
   // ---------- 画面に合わせた大きさ ----------
-  // 図の高さ：目盛りの余白を除いた部分が正方形になるようにする（縦横とも 360°）
+  // 図は正方形（縦横とも 360°）。「開始」などのボタンが最初の画面に収まる大きさにする（200px 以上、幅まで）。
+  // 画面の高さは 100svh で測る（スクロールで Safari のバーが隠れても図の大きさが変わらないように）
   function fitMap() {
-    const m = $('map'), nh = m.clientWidth - M.l - M.r + M.t + M.b;
-    if (m.clientWidth && nh !== m.clientHeight) { m.style.height = nh + 'px'; drawMap(); }
+    const m = $('map'), w = m.clientWidth;
+    if (!w) return;
+    const screenH = $('svh').offsetHeight || window.innerHeight;
+    const bar = document.querySelector('.sim-bar').offsetHeight;      // 「表示中」の帯が出ても大きさを変えない
+    const below = $('startBtn').getBoundingClientRect().bottom + window.scrollY - bar - m.clientHeight;
+    const side = Math.max(200, Math.min(w - PAD.l - PAD.r, Math.floor(screenH - 6 - below - PAD.t - PAD.b)));
+    const extra = (w - PAD.l - PAD.r - side) / 2, h = side + PAD.t + PAD.b;
+    if (Math.abs(h - m.clientHeight) <= 1 && Math.abs(M.l - PAD.l - extra) <= 1) return;
+    M.l = PAD.l + extra; M.r = PAD.r + extra;
+    m.style.height = h + 'px';
+    drawMap();
   }
   window.addEventListener('resize', () => { fitMap(); refresh(); });
 
