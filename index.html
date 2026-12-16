@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#080818">
@@ -24,6 +24,7 @@
     .lang-ja .en, .lang-en .ja { display: none; }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    html, body { touch-action: pan-x pan-y; }   /* スクロールだけ許可し、ピンチとダブルタップの拡大を止める */
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: #080818;
@@ -1067,6 +1068,12 @@
     try { localStorage.setItem(LANG_KEY, b.dataset.lang); localStorage.removeItem(UT_KEY); } catch (e) {}
     applyLang(b.dataset.lang);
   }));
+
+  // ---------- 拡大・縮小の固定 ----------
+  // iPhone の Safari は viewport の指定だけではピンチを止めないので、2 本指の操作をここでも止める
+  for (const type of ['gesturestart', 'gesturechange'])
+    document.addEventListener(type, e => e.preventDefault(), { passive: false });
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 
   // ---------- 画面に合わせた大きさ ----------
   // 図は正方形（縦横とも 360°）。「開始」などのボタンが最初の画面に収まる大きさにする（200px 以上、幅まで）。
