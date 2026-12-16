@@ -36,7 +36,8 @@
       display: flex; align-items: center; gap: 8px;
       padding: 6px 0 4px; border-bottom: 1px solid #2a2a5a;
     }
-    header h1 { font-size: 17px; font-weight: 600; white-space: nowrap; }
+    header h1 { font-size: 17px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+    .logo { width: 22px; height: 22px; flex-shrink: 0; }
     .lang-sw {
       margin-left: auto; display: flex; flex-shrink: 0;
       border: 1px solid #3a3a7a; border-radius: 6px; overflow: hidden;
@@ -52,7 +53,7 @@
 
     /* 地図（CML–イオ位相図） */
     .map-card { padding: 0; overflow: hidden; position: relative; }
-    #map { display: block; width: 100%; height: 280px; touch-action: pan-y; }   /* 実際の高さは fitMap() で画面に合わせる */
+    #map { display: block; width: 100%; height: 280px; touch-action: pan-y; }   /* 実際の高さは fitMap() で、図が正方形になるように決める */
     .sim-bar {
       display: none; align-items: center; gap: 8px; padding: 4px 10px;
       background: #3b2f07; color: #fcd34d; font-size: 12px; font-weight: 600;
@@ -153,7 +154,15 @@
 </head>
 <body>
 <header>
-  <h1>🪐 Jupiter Radio Tracker</h1>
+  <h1><svg class="logo" viewBox="0 0 40 40" aria-hidden="true">
+    <defs><clipPath id="jc"><circle cx="20" cy="20" r="18"/></clipPath>
+    <radialGradient id="js" cx="0.38" cy="0.35" r="0.7"><stop offset="0.55" stop-opacity="0"/><stop offset="1" stop-opacity="0.5"/></radialGradient></defs>
+    <g clip-path="url(#jc)" transform="rotate(-8 20 20)">
+      <rect width="40" height="40" fill="#ecd3a8"/>
+      <rect y="1" width="40" height="6" fill="#b98d63"/><rect y="11" width="40" height="5.5" fill="#a9623a"/>
+      <rect y="18.5" width="40" height="1.5" fill="#d9ae7c"/><rect y="22.5" width="40" height="6" fill="#b5714a"/><rect y="33" width="40" height="7" fill="#b98d63"/>
+      <ellipse cx="27" cy="27.5" rx="5" ry="3" fill="#d9482b" stroke="#f3dfc0" stroke-width="1"/>
+    </g><circle cx="20" cy="20" r="18" fill="url(#js)"/></svg>Jupiter Radio Tracker</h1>
   <div class="lang-sw" role="group" aria-label="Language">
     <button data-lang="ja">日本語</button><button data-lang="en">EN</button>
   </div>
@@ -695,7 +704,11 @@
   function drawRegions(ctx, X, Y) {
     for (const r of Object.values(REGIONS))
       for (const s of r.cml[1] > 360 ? [0, -360] : [0])
-        ctx.strokeRect(X(r.cml[0] + s), Y(r.io[1]), X(r.cml[1]) - X(r.cml[0]), Y(r.io[0]) - Y(r.io[1]));
+{
+        const box = [X(r.cml[0] + s), Y(r.io[1]), X(r.cml[1]) - X(r.cml[0]), Y(r.io[0]) - Y(r.io[1])];
+        ctx.globalAlpha = 0.28; ctx.fillStyle = r.color; ctx.fillRect(...box);      // 下の確率マップが透けて見える濃さ
+        ctx.globalAlpha = 1; ctx.strokeRect(...box);
+      }
   }
   function drawJupiter(ctx, x, y, r) {
     ctx.save();
@@ -1058,11 +1071,10 @@
   }));
 
   // ---------- 画面に合わせた大きさ ----------
-  // 図の高さ：「開始」ボタンが画面の下端に収まる高さにする（240px 以上、幅まで）
+  // 図の高さ：目盛りの余白を除いた部分が正方形になるようにする（縦横とも 360°）
   function fitMap() {
-    const m = $('map'), bottom = $('startBtn').getBoundingClientRect().bottom + window.scrollY;
-    const nh = Math.max(240, Math.min(m.clientWidth, Math.round(m.clientHeight + window.innerHeight - 4 - bottom)));
-    if (Math.abs(nh - m.clientHeight) > 2) { m.style.height = nh + 'px'; drawMap(); }
+    const m = $('map'), nh = m.clientWidth - M.l - M.r + M.t + M.b;
+    if (m.clientWidth && nh !== m.clientHeight) { m.style.height = nh + 'px'; drawMap(); }
   }
   window.addEventListener('resize', () => { fitMap(); refresh(); });
 
