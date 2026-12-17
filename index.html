@@ -12,6 +12,7 @@
   <script>
     // 端末に合わせて案内文を出し分ける（Android 以外は iPhone 向けの文を表示）
     const IS_ANDROID = /Android/i.test(navigator.userAgent);
+    const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
     // 表示言語：保存した選択があればそれ、なければ英語
     const LANG_KEY = 'jupiter-radio-tracker-lang';
     let LANG = 'en';
@@ -130,6 +131,15 @@
     .obs-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; font-size: 13px; color: #c8ccf0; }
     .obs-row .where { flex: 1; min-width: 150px; }
     .obs-row .where b { color: #eef0ff; }
+    .pick-box { background: #0b0b20; border: 1px solid #22224a; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 12px; color: #9ca3d8; }
+    .pick-box[hidden] { display: none; }
+    .pick-box label, .pick-box .lbl { display: block; margin-bottom: 4px; }
+    .pick-box select, .pick-box input { font-size: 16px; color: #eef0ff; background: #11112e; border: 1px solid #3a3a7a; border-radius: 6px; padding: 5px 6px; min-width: 0; color-scheme: dark; }
+    .pick-box #citySel { width: 100%; margin-bottom: 8px; }
+    .coord { display: flex; gap: 4px; align-items: center; }
+    .coord input { flex: 1; width: 0; }
+    .coord #lonIn { margin-left: 4px; }
+    .coord .small-btn { white-space: nowrap; padding: 7px 8px; margin-left: 2px; }
     .day-row { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0 2px; font-size: 13px; color: #c8ccf0; }
     .day-row input { width: 16px; height: 16px; }
     .pass { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 8px; background: #0b0b20; border: 1px solid #22224a; border-radius: 8px; }
@@ -243,8 +253,22 @@
     <div class="obs-row">
       <span class="where"><span data-t="obsPoint">📍 観測地点：</span><b id="obsLabel"></b></span>
       <button id="geoBtn" class="small-btn" data-t="geo">📍 現在地</button>
+      <button id="pickBtn" class="small-btn" aria-expanded="false" aria-controls="pickBox" data-t="pick">🌏 地点を選ぶ</button>
       <button id="homeBtn" class="small-btn" data-t="backHome">高知高専に戻す</button>
     </div>
+    <form id="pickBox" class="pick-box" hidden>
+      <label for="citySel" data-t="cityLabel">都市から選ぶ</label>
+      <select id="citySel"></select>
+      <span class="lbl" data-t="coordLabel">または緯度・経度を入力（度、小数）</span>
+      <div class="coord">
+        <input id="latIn" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00">
+        <select id="latNS"><option value="1">N</option><option value="-1">S</option></select>
+        <input id="lonIn" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00">
+        <select id="lonEW"><option value="1">E</option><option value="-1">W</option></select>
+        <button class="small-btn" type="submit" data-t="setLoc">設定</button>
+      </div>
+      <div class="warn" id="pickWarn" role="alert"></div>
+    </form>
     <div class="warn" id="geoWarn"></div>
     <label class="day-row"><input type="checkbox" id="hideDay"><span id="hideDayText"></span></label>
     <div id="passList"></div>
@@ -261,7 +285,7 @@
       <li>「開始」を押すと、目標の 5 分前から 10 秒ごとに「あと○秒」と読み上げます。時間帯に入った後は 10 分ごと、最後の 5 分は 1 分ごとに、終了までの時間を読み上げます。</li>
       <li>「📢 状況」を押すと、いまの CML・Io位相・領域と、目標までの時間を読み上げます。</li>
       <li>「日時を選ぶ」で、過去や未来の位置を調べられます（1900〜2050 年）。カウントダウンは常に現在時刻で動きます。</li>
-      <li>「📍 現在地」で観測地点を端末の位置に切り替えられます。現在地と設定はこの端末の中にだけ保存し、外部には送信しません。アクセス解析や Cookie は使っていません。</li>
+      <li>「📍 現在地」で観測地点を端末の位置に切り替えられます。「🌏 地点を選ぶ」では、都市のリストや緯度・経度の入力で指定できます。観測地点と設定はこの端末の中にだけ保存し、外部には送信しません。アクセス解析や Cookie は使っていません。</li>
       <li class="ios-only">iPhone では最初に「開始」か「📢 状況」をタップしないと音声が出ません。カウントダウン中は Safari を前面に表示したままにしてください（画面ロック・アプリ切替で停止します）。</li>
       <li class="ios-only">音量ボタンで音量を上げ、消音モードも確認してください。</li>
       <li class="android-only">最初に「📢 状況」を押して読み上げが聞こえるか確認してください。声が出ない場合は、端末の設定の「テキスト読み上げの出力」で日本語音声データをインストールしてください。</li>
@@ -277,7 +301,7 @@
       <li>After “Start”, the remaining seconds are announced every 10 seconds from 5 minutes before the target. During the period, the time to the end is announced every 10 minutes, and every minute in the last 5 minutes.</li>
       <li>“📢 Status” announces the current CML, Io phase and region, and the time to the target.</li>
       <li>Use “Choose a time” to look at past or future positions (1900–2050). The countdown always runs on the current time.</li>
-      <li>“📍 My location” switches the observer to your device’s position. Your location and settings are stored only on this device and are never sent anywhere. No analytics or cookies are used.</li>
+      <li>“📍 My location” switches the observer to your device’s position. “🌏 Choose location” lets you pick a city or enter latitude and longitude. The observer location and settings are stored only on this device and are never sent anywhere. No analytics or cookies are used.</li>
       <li class="ios-only">On iPhone, no sound plays until you tap “Start” or “📢 Status” once. Keep Safari in the foreground during the countdown (locking the screen or switching apps stops it).</li>
       <li class="ios-only">Turn up the volume with the volume buttons and check the silent switch.</li>
       <li class="android-only">First tap “📢 Status” and check that you hear the announcement. If there is no voice, install English voice data under Text-to-speech output in the device settings.</li>
@@ -423,7 +447,9 @@
       dM: '−1日', hM: '−1時間', mM: '−10分', dP: '＋1日', hP: '＋1時間', mP: '＋10分',
       curTime: '現在時刻', backNow: '現在に戻す', whenTitle: z => `日時を選ぶ（${z}）`,
       simText: s => `🕒 ${s} の位置を表示中`, ioCap: '木星とイオ（北から見た図）', earth: '地球',
-      obsPoint: '📍 観測地点：', geo: '📍 現在地', locating: '取得中…', backHome: '高知高専に戻す', home: '高知高専', here: '現在地',
+      obsPoint: '📍 観測地点：', geo: '📍 現在地', locating: '取得中…', backHome: '高知高専に戻す', home: '高知高専', here: '現在地', custom: '指定した地点',
+      pick: '🌏 地点を選ぶ', cityLabel: '都市から選ぶ', cityNone: '— 都市を選択 —', coordLabel: 'または緯度・経度を入力（度、小数）', lat: '緯度', lon: '経度', setLoc: '設定',
+      badCoord: '※ 緯度は 0〜90、経度は 0〜180 の数字で入力してください。',
       passTitle: (n, z) => `Io-A・B・C の予測（${n}・${DAYS} 日間・${z}）`,
       obsText: (n, la, lo) => `${n}（${la}, ${lo}）`,
       noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, hideDay: n => `☀ 昼は表示しない（${n} 件）`, passDate: ms => `${md(ms)}（${'日月火水木金土'[P(ms).getUTCDay()]}）`,
@@ -431,10 +457,10 @@
       alertNoPass: '目標の時間帯がありません',
       sleepUnsupported: '※ この端末は画面スリープ防止に未対応です。自動ロック（画面消灯）を長めにしてください。',
       sleepFailed: '※ 画面スリープ防止に失敗しました。自動ロック（画面消灯）を長めにしてください。',
-      geoUnsupported: '※ この端末は位置情報に対応していません。',
-      geoDenied: IS_ANDROID
-        ? '※ 位置情報が許可されていません。Chrome の「設定」→「サイトの設定」→「位置情報」でこのサイトを許可し、ページを再読み込みしてください。'
-        : '※ 位置情報が許可されていません。iPhone の「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「Safari の Web サイト」を「使用中のみ」にし、ページを再読み込みしてください。',
+      geoUnsupported: '※ この端末は位置情報に対応していません。「地点を選ぶ」で指定してください。',
+      geoDenied: '※ 位置情報が許可されていません。「地点を選ぶ」で都市や緯度・経度を指定できます。' + (IS_ANDROID
+        ? '位置情報を使うには、Chrome の「設定」→「サイトの設定」→「位置情報」でこのサイトを許可し、ページを再読み込みしてください。'
+        : IS_IOS ? '位置情報を使うには、iPhone の「設定」→「プライバシーとセキュリティ」→「位置情報サービス」→「Safari の Web サイト」を「使用中のみ」にし、ページを再読み込みしてください。' : ''),
       geoFailed: '※ 現在地を取得できませんでした。屋外や Wi-Fi のある場所でもう一度お試しください。',
       dur: (d, h, m, s) => d ? `${d}日${h}時間` : h ? `${h}時間${m ? m + '分' : ''}` : m ? `${m}分` : `${s}秒`,
       // 読み上げ
@@ -460,7 +486,9 @@
       dM: '−1 day', hM: '−1 h', mM: '−10 min', dP: '+1 day', hP: '+1 h', mP: '+10 min',
       curTime: 'Current time', backNow: 'Back to now', whenTitle: z => `Choose a time (${z})`,
       simText: s => `🕒 Showing ${s}`, ioCap: 'Jupiter and Io (from north)', earth: 'Earth',
-      obsPoint: '📍 Observer: ', geo: '📍 My location', locating: 'Locating…', backHome: 'Back to NIT Kochi College', home: 'NIT Kochi College', here: 'My location',
+      obsPoint: '📍 Observer: ', geo: '📍 My location', locating: 'Locating…', backHome: 'Back to NIT Kochi College', home: 'NIT Kochi College', here: 'My location', custom: 'Entered location',
+      pick: '🌏 Choose location', cityLabel: 'Pick a city', cityNone: '— Select a city —', coordLabel: 'or enter latitude / longitude (decimal degrees)', lat: 'Latitude', lon: 'Longitude', setLoc: 'Set',
+      badCoord: '※ Enter numbers: latitude 0–90, longitude 0–180.',
       passTitle: (n, z) => `Io-A / B / C forecast (${n} · ${DAYS} days · ${z})`,
       obsText: (n, la, lo) => `${n} (${la}, ${lo})`,
       noPass: `No periods in the next ${DAYS} days`, hideDay: n => `☀ Hide daytime (${n})`, passDate: ms => `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[P(ms).getUTCDay()]} ${md(ms)}`,
@@ -468,10 +496,10 @@
       alertNoPass: 'There is no target period',
       sleepUnsupported: '※ This device cannot keep the screen awake. Set the auto-lock (screen timeout) to a longer value.',
       sleepFailed: '※ Could not keep the screen awake. Set the auto-lock (screen timeout) to a longer value.',
-      geoUnsupported: '※ This device does not support location.',
-      geoDenied: IS_ANDROID
-        ? '※ Location access is not allowed. Allow this site in Chrome Settings → Site settings → Location, then reload the page.'
-        : '※ Location access is not allowed. On iPhone, open Settings → Privacy & Security → Location Services → Safari Websites, choose “While Using the App”, then reload the page.',
+      geoUnsupported: '※ This device does not support location. Use “Choose location” instead.',
+      geoDenied: '※ Location access is not allowed. Use “Choose location” to pick a city or enter coordinates.' + (IS_ANDROID
+        ? ' To use your device’s position, allow this site in Chrome Settings → Site settings → Location, then reload the page.'
+        : IS_IOS ? ' To use your device’s position, open iPhone Settings → Privacy & Security → Location Services → Safari Websites, choose “While Using the App”, then reload the page.' : ''),
       geoFailed: '※ Could not get your location. Try again outdoors or near Wi-Fi.',
       dur: (d, h, m, s) => d ? `${pl(d, 'day')} ${pl(h, 'hour')}` : h ? pl(h, 'hour') + (m ? ` ${pl(m, 'minute')}` : '') : m ? pl(m, 'minute') : pl(s, 'second'),
       sayRemain: s => pl(s, 'second'), sayIn: e => `Now entering ${srcText(e)}.`,
@@ -604,12 +632,32 @@
   });
 
   // ---------- 観測地点 ----------
+  // 都市リスト：[ 英語名（記憶にも使う）, 日本語名, 緯度, 経度（東経が正） ]
+  const CITIES = [
+    ['Sapporo', '札幌', 43.06, 141.35], ['Sendai', '仙台', 38.27, 140.87], ['Tokyo', '東京', 35.68, 139.77],
+    ['Nagoya', '名古屋', 35.18, 136.91], ['Osaka', '大阪', 34.69, 135.50], ['Hiroshima', '広島', 34.39, 132.46],
+    ['Fukuoka', '福岡', 33.59, 130.40], ['Naha', '那覇', 26.21, 127.68],
+    ['Seoul', 'ソウル', 37.57, 126.98], ['Beijing', '北京', 39.90, 116.41], ['Taipei', '台北', 25.03, 121.57],
+    ['Singapore', 'シンガポール', 1.35, 103.82], ['New Delhi', 'ニューデリー', 28.61, 77.21],
+    ['Sydney', 'シドニー', -33.87, 151.21], ['Perth', 'パース', -31.95, 115.86], ['Auckland', 'オークランド', -36.85, 174.76],
+    ['Honolulu', 'ホノルル', 21.31, -157.86], ['Anchorage', 'アンカレジ', 61.22, -149.90], ['Seattle', 'シアトル', 47.61, -122.33],
+    ['Los Angeles', 'ロサンゼルス', 34.05, -118.24], ['Phoenix', 'フェニックス', 33.45, -112.07], ['Denver', 'デンバー', 39.74, -104.99],
+    ['Houston', 'ヒューストン', 29.76, -95.37], ['Chicago', 'シカゴ', 41.88, -87.63], ['Atlanta', 'アトランタ', 33.75, -84.39],
+    ['Gainesville, FL', 'ゲインズビル（フロリダ）', 29.65, -82.32], ['Tampa, FL', 'タンパ（フロリダ）', 27.95, -82.46],
+    ['Orlando, FL', 'オーランド（フロリダ）', 28.54, -81.38], ['Miami, FL', 'マイアミ（フロリダ）', 25.76, -80.19],
+    ['Washington, DC', 'ワシントン D.C.', 38.91, -77.04], ['New York', 'ニューヨーク', 40.71, -74.01], ['Toronto', 'トロント', 43.65, -79.38],
+    ['Mexico City', 'メキシコシティ', 19.43, -99.13], ['São Paulo', 'サンパウロ', -23.55, -46.63], ['Santiago', 'サンティアゴ', -33.45, -70.67],
+    ['London', 'ロンドン', 51.51, -0.13], ['Paris', 'パリ', 48.86, 2.35], ['Berlin', 'ベルリン', 52.52, 13.41],
+    ['Rome', 'ローマ', 41.90, 12.50], ['Madrid', 'マドリード', 40.42, -3.70], ['Stockholm', 'ストックホルム', 59.33, 18.07],
+    ['Cairo', 'カイロ', 30.04, 31.24], ['Nairobi', 'ナイロビ', -1.29, 36.82], ['Cape Town', 'ケープタウン', -33.92, 18.42],
+  ];
   const HOME_OBS = { id: 'home', lat: 33.573751, lon: 133.649511 };
   const OBS_KEY  = 'jupiter-radio-tracker-obs';
   let obs = HOME_OBS;
   try {
     const o = JSON.parse(localStorage.getItem(OBS_KEY));
-    if (o && isFinite(o.lat) && isFinite(o.lon)) obs = { id: 'here', lat: o.lat, lon: o.lon };
+    if (o && Math.abs(o.lat) <= 90 && Math.abs(o.lon) <= 180)
+      obs = { id: o.id === 'custom' ? 'custom' : 'here', city: CITIES.some(c => c[0] === o.city) ? o.city : null, lat: +o.lat, lon: +o.lon };
   } catch (e) {}
   const lookJ = ms => { const j = jupiterAt(ms); return { ...j, ...horizon(j.ra, j.dec, ms, obs.lat, obs.lon) }; };
   const sunEl = ms => { const s = sunAt(ms); return horizon(s.ra, s.dec, ms, obs.lat, obs.lon).el; };
@@ -1018,7 +1066,8 @@
   }
   function lockUi(on) {
     $('startBtn').disabled = on; $('stopBtn').disabled = !on;
-    $('geoBtn').disabled = $('homeBtn').disabled = $('hideDay').disabled = on;
+    $('geoBtn').disabled = $('homeBtn').disabled = $('hideDay').disabled = $('pickBtn').disabled = on;
+    if (on) openPick(false);
     document.body.classList.toggle('running', on);
   }
   let restUntil = 0;                       // 終了の表示を 5 秒残してから次の目標へ
@@ -1038,7 +1087,45 @@
   }, true));
 
   // ---------- 観測地点の切り替え ----------
-  const obsName = () => t(obs.id);
+  const cityName = c => c[LANG === 'en' ? 0 : 1];
+  const obsName = () => { const c = obs.city && CITIES.find(c => c[0] === obs.city); return c ? cityName(c) : t(obs.id); };
+  // 地点を選ぶ欄：いまの地点を入れておく
+  function showPick() {
+    const sel = $('citySel');
+    sel.innerHTML = '';
+    sel.add(new Option(t('cityNone'), ''));
+    for (const c of CITIES) sel.add(new Option(cityName(c), c[0]));
+    sel.value = obs.city || '';
+    $('latIn').value = Math.abs(obs.lat); $('latNS').value = obs.lat < 0 ? '-1' : '1';
+    $('lonIn').value = Math.abs(obs.lon); $('lonEW').value = obs.lon < 0 ? '-1' : '1';
+    for (const [id, k] of [['latIn', 'lat'], ['latNS', 'lat'], ['lonIn', 'lon'], ['lonEW', 'lon']]) $(id).setAttribute('aria-label', t(k));
+    setT($('pickWarn'), null);
+  }
+  function openPick(on) {
+    $('pickBox').hidden = !on;
+    $('pickBtn').setAttribute('aria-expanded', String(on));
+    if (on) showPick();
+  }
+  $('pickBtn').addEventListener('click', () => openPick($('pickBox').hidden));
+  $('citySel').addEventListener('change', () => {
+    const c = CITIES.find(c => c[0] === $('citySel').value);
+    if (c && !timer) { setT($('geoWarn'), null); setObserver({ id: 'custom', city: c[0], lat: c[2], lon: c[3] }); openPick(false); }
+  });
+  $('pickBox').addEventListener('submit', e => {
+    e.preventDefault();
+    if (timer) return;
+    // 「-82.3」のような負の数も受け付ける（そのときは N/S・E/W を見ない）。小数点のコンマも可
+    const read = (id, dirId, max) => {
+      const v = $(id).value.trim().replace(',', '.').replace('−', '-');
+      if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(v) || Math.abs(v) > max) return null;
+      return Math.round((/^[+-]/.test(v) ? +v : v * $(dirId).value) * 1e4) / 1e4;
+    };
+    const lat = read('latIn', 'latNS', 90), lon = read('lonIn', 'lonEW', 180);
+    if (lat === null || lon === null) { setT($('pickWarn'), 'badCoord'); return; }
+    setT($('geoWarn'), null);
+    setObserver({ id: 'custom', city: null, lat, lon });
+    openPick(false);
+  });
   function showObs() {
     $('obsLabel').textContent = obs.id === 'home' ? obsName()
       : t('obsText', obsName(), `${Math.abs(obs.lat).toFixed(2)}°${obs.lat >= 0 ? 'N' : 'S'}`, `${Math.abs(obs.lon).toFixed(2)}°${obs.lon >= 0 ? 'E' : 'W'}`);
@@ -1058,18 +1145,20 @@
     navigator.geolocation.getCurrentPosition(p => {
       done();
       if (timer) return;                   // 取得を待つ間にカウントダウンを始めたら、地点は変えない
+      openPick(false);
       setObserver({ id: 'here', lat: Math.round(p.coords.latitude * 1e4) / 1e4, lon: Math.round(p.coords.longitude * 1e4) / 1e4 });
     }, err => { done(); setT(warn, err.code === 1 ? 'geoDenied' : 'geoFailed'); },
     { enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
   });
-  $('homeBtn').addEventListener('click', () => { setT($('geoWarn'), null); setObserver(HOME_OBS); });
+  $('homeBtn').addEventListener('click', () => { setT($('geoWarn'), null); setObserver(HOME_OBS); openPick(false); });
 
   // ---------- 言語・時刻帯の切り替え ----------
   function showTexts() {
     document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
     $('legTrack').textContent = t('legTrack', zone());
     $('whenTitle').textContent = t('whenTitle', zone());
-    showObs(); renderEvents(); showTarget(); showLast(); showDt(); refresh(); fitMap();
+    showObs(); if (!$('pickBox').hidden) showPick();
+    renderEvents(); showTarget(); showLast(); showDt(); refresh(); fitMap();
   }
   function applyLang(l) {
     LANG = l;
