@@ -996,7 +996,7 @@
           <div class="t">${hm(e.start)} – ${hm(e.end)}</div>
           <div class="dir">${t('passDir', e)}</div>
         </div>
-        <canvas data-size="${innerWidth < 360 ? 64 : 83}"></canvas>
+        <canvas data-size="${innerWidth < 360 ? 64 : 90}"></canvas>
       </div>`).join('');
     el.querySelectorAll('canvas').forEach((c, i) => drawMini(c, list[i]));
   }
