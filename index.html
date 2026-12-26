@@ -144,13 +144,14 @@
     .coord .small-btn { white-space: nowrap; padding: 7px 8px; margin-left: 2px; }
     .day-row { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0 2px; font-size: 13px; color: #c8ccf0; }
     .day-row input { width: 16px; height: 16px; }
-    .pass { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-top: 8px; background: #0b0b20; border: 1px solid #22224a; border-radius: 8px; }
+    .pass { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin-top: 8px; background: #0b0b20; border: 1px solid #22224a; border-radius: 8px; }
     .pass.sel { border-color: #2563eb; background: #131840; }
     .pass .when { flex: 1; min-width: 0; }
     .pass .d { font-size: 13px; color: #b0b6e0; }
-    .pass .t { font-size: 18px; font-weight: 700; color: #eef0ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pass .t { font-size: 17px; font-weight: 700; color: #eef0ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .pass .dir { font-size: 11.5px; color: #b0b6e0; }
-    .pass .src { font-size: 20px; font-weight: 700; white-space: nowrap; }
+    .pass .src { font-size: 18px; line-height: 1.25; font-weight: 700; white-space: nowrap; }
+    .pass .src .tag { font-weight: 400; vertical-align: 2px; }
     .pass canvas { flex-shrink: 0; display: block; border-radius: 4px; }
     .tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; margin-left: 4px; background: #22224a; color: #9ca3d8; }
     .tag.night { background: #1e3a5f; color: #93c5fd; }
@@ -456,7 +457,7 @@
       passTitle: (n, z) => `Io-A・B・C の予測（${n}・${DAYS} 日間・${z}）`,
       obsText: (n, c) => `${n}（${c}）`,
       noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, hideDay: n => `☀ 昼は表示しない（${n} 件）`, passDate: ms => `${md(ms)}（${'日月火水木金土'[P(ms).getUTCDay()]}）`,
-      passDir: e => `${durText(e.end - e.start)}<br>最大仰角 ${e.maxEl.toFixed(0)}°（${dir(e.maxAz)}）`, nowTag: 'いま',
+      passDir: e => `${durText(e.end - e.start)}<br>最大仰角 ${e.maxEl.toFixed(0)}° ${dir(e.maxAz)}`, nowTag: 'いま',
       alertNoPass: '目標の時間帯がありません',
       sleepUnsupported: '※ この端末は画面スリープ防止に未対応です。自動ロック（画面消灯）を長めにしてください。',
       sleepFailed: '※ 画面スリープ防止に失敗しました。自動ロック（画面消灯）を長めにしてください。',
@@ -476,7 +477,7 @@
     },
     en: {
       local: 'local time', lookEl: 'Jupiter elev', lookAz: ' / Az', sun: 'Sun altitude', dist: 'Distance', au: 'au',
-      day: '☀ Day', twilight: '🌆 Twilight', night: '🌙 Night', partNight: '🌙 Partly night',
+      day: '☀ Day', twilight: '🌆 Twilight', night: '🌙 Night', partNight: '🌙 Part night',
       legTrack: z => `Track of the day (${z})`, legSel: 'Target', useUt: 'Use UT', axIo: 'Io Phase',
       srcHead: 'Region now', srcHeadSim: 'Region at this time', ioPhase: 'Io', unnamed: 'No region', belowHorizon: 'Below horizon',
       rise: 'Rise', transit: el => el === null ? 'Transit' : `Transit ${el}°`, set: 'Set', nowTime: 'Now', simTime: 'Chosen',
@@ -865,6 +866,26 @@
     ctx.strokeStyle = '#fcd34d'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; trackPath(ctx, e.pts, X, Y);
   }
 
+  // 一覧の小さな天空図：その回の木星の通り道（細い線）と、時間帯の間の動き（黄色）
+  function drawMiniSky(canvas, e) {
+    const { ctx, s } = prepSquare(canvas), c = s / 2, R = c - 9;
+    const XY = p => { const r = (90 - Math.max(0, p.el)) / 90 * R, a = (p.az - 90) * RAD; return [c + Math.cos(a) * r, c + Math.sin(a) * r]; };
+    ctx.fillStyle = '#10122e'; ctx.beginPath(); ctx.arc(c, c, c, 0, 7); ctx.fill();
+    for (const el of [0, 30, 60]) {
+      ctx.strokeStyle = el ? '#3c4378' : '#7880c8'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(c, c, (90 - el) / 90 * R, 0, 7); ctx.stroke();
+    }
+    ctx.font = 'bold 8px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const [l, x, y] of [['N', 0, -1], ['E', 1, 0], ['S', 0, 1], ['W', -1, 0]]) { ctx.fillStyle = l === 'N' ? '#93c5fd' : '#e0e3ff'; ctx.fillText(l, c + x * (R + 4.5), c + y * (R + 4.5)); }
+    const line = (pts, color, w) => {
+      ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath();
+      pts.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...XY(p))); ctx.stroke();
+    };
+    if (!e.arcPts) { const keep = arc; e.arcPts = getArc((e.start + e.end) / 2).pts; arc = keep; }   // 上の天空図の計算結果は残す
+    line(e.arcPts, '#9ca3d8', 1);
+    ctx.lineCap = 'round'; line(e.pts, '#fcd34d', 3);
+  }
+
   // ---------- 天空図 ----------
   // 木星が地平線より上にある区間（いま出ていればその区間、沈んでいれば次の区間）
   let arc = null;
@@ -989,16 +1010,19 @@
     const now = Date.now(), el = $('passList'), list = shownEvents();
     $('hideDayText').textContent = t('hideDay', allEvents.filter(e => e.light === 'day').length);
     if (!list.length) { el.innerHTML = `<div class="no-data">${t('noPass')}</div>`; return; }
+    // 図 2 枚の大きさ：文字（約 116px）とすき間を除いた幅に収める
+    const size = Math.max(50, Math.min(90, Math.floor((el.clientWidth - 22 - 116 - 12) / 2)));
     el.innerHTML = list.map((e, i) => `<div class="pass${e === target ? ' sel' : ''}" data-i="${i}" role="button" tabindex="0">
-        <div class="src" style="color:${REGIONS[e.key].color}">${srcText(e)}</div>
         <div class="when">
-          <div class="d">${t('passDate', e.start)}${e.start <= now ? `<span class="tag now">${t('nowTag')}</span>` : ''}<span class="tag ${e.light === 'day' ? '' : 'night'}">${t(e.light)}</span></div>
+          <div class="src" style="color:${REGIONS[e.key].color}">${srcText(e)}<span class="tag ${e.light === 'day' ? '' : 'night'}">${t(e.light)}</span></div>
+          <div class="d">${t('passDate', e.start)}${e.start <= now ? `<span class="tag now">${t('nowTag')}</span>` : ''}</div>
           <div class="t">${hm(e.start)} – ${hm(e.end)}</div>
           <div class="dir">${t('passDir', e)}</div>
         </div>
-        <canvas data-size="${innerWidth < 360 ? 64 : 90}"></canvas>
+        <canvas class="mini-sky" data-size="${size}"></canvas><canvas class="mini-map" data-size="${size}"></canvas>
       </div>`).join('');
-    el.querySelectorAll('canvas').forEach((c, i) => drawMini(c, list[i]));
+    el.querySelectorAll('.mini-map').forEach((c, i) => drawMini(c, list[i]));
+    el.querySelectorAll('.mini-sky').forEach((c, i) => drawMiniSky(c, list[i]));
   }
   function pickEvent(e) {
     const card = e.target.closest('.pass');
@@ -1213,7 +1237,8 @@
     m.style.height = h + 'px';
     drawMap();
   }
-  window.addEventListener('resize', () => { fitMap(); refresh(); });
+  let listW = innerWidth;
+  window.addEventListener('resize', () => { fitMap(); refresh(); if (innerWidth !== listW) { listW = innerWidth; renderEvents(); } });
 
   applyLang(LANG);
   recompute(); refresh(); fitMap();
