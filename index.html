@@ -147,7 +147,8 @@
     .pass { display: flex; align-items: center; gap: 6px; padding: 8px 10px; margin-top: 8px; background: #0b0b20; border: 1px solid #22224a; border-radius: 8px; }
     .pass.sel { border-color: #2563eb; background: #131840; }
     .pass .when { flex: 1; min-width: 0; }
-    .pass .d { font-size: 13px; color: #b0b6e0; }
+    .pass .d { font-size: 17px; line-height: 1.2; font-weight: 700; color: #eef0ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .pass .d .tag { font-weight: 400; vertical-align: 2px; }
     .pass .t { font-size: 17px; font-weight: 700; color: #eef0ff; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .pass .dir { font-size: 11.5px; color: #b0b6e0; }
     .pass .src { font-size: 18px; line-height: 1.25; font-weight: 700; white-space: nowrap; }
@@ -457,7 +458,7 @@
       badCoord: '※ 緯度は 0〜90、経度は 0〜180 の数字で入力してください。',
       passTitle: (n, z) => `Io-A・B・C の予測（${n}・${DAYS} 日間・${z}）`,
       obsText: (n, c) => `${n}（${c}）`,
-      noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, hideDay: n => `☀ 昼は表示しない（${n} 件）`, passDate: ms => `${md(ms)}（${'日月火水木金土'[P(ms).getUTCDay()]}）`,
+      noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, hideDay: n => `☀ 昼は表示しない（${n} 件）`, passDate: ms => `${md(ms)}(${'日月火水木金土'[P(ms).getUTCDay()]})`,
       passDir: e => `${durText(e.end - e.start)}<br>最大仰角 ${e.maxEl.toFixed(0)}° ${dir(e.maxAz)}`, nowTag: 'いま',
       alertNoPass: '目標の時間帯がありません',
       sleepUnsupported: '※ この端末は画面スリープ防止に未対応です。自動ロック（画面消灯）を長めにしてください。',
