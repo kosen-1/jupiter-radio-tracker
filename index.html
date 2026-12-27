@@ -158,6 +158,11 @@
     .tag { font-size: 11px; padding: 1px 6px; border-radius: 3px; margin-left: 4px; background: #22224a; color: #9ca3d8; }
     .tag.night { background: #1e3a5f; color: #93c5fd; }
     .tag.now { background: #14532d; color: #4ade80; }
+    .cal-leg { font-size: 12px; color: #b0b6e0; margin: 4px 0 6px; line-height: 1.7; }
+    .cal-leg i { display: inline-block; width: 16px; height: 9px; border-radius: 2px; margin: 0 4px 0 0; }
+    .cal-leg span span { white-space: nowrap; margin-right: 10px; }
+    #cal { display: block; width: 100%; cursor: pointer; }
+    .cal-info { font-size: 13px; line-height: 1.5; color: #eef0ff; min-height: 3em; margin-top: 6px; }
     body.running .pass:not(.sel) { opacity: 0.5; }
     .no-data { color: #9098c8; font-size: 14px; padding: 8px 0; }
 
@@ -280,6 +285,13 @@
     <div id="passList"></div>
   </div>
 
+  <div class="card">
+    <h2 class="sec-title" id="calTitle"></h2>
+    <div class="cal-leg"><span id="calLeg"></span></div>
+    <canvas id="cal" role="img"></canvas>
+    <div class="cal-info" id="calInfo" aria-live="polite"></div>
+  </div>
+
   <div class="card note">
     <h2 class="note-title">README</h2>
     <ul class="ja">
@@ -287,6 +299,7 @@
       <li>上の図の色は電波の出やすさの目安です（赤いほど出やすい）。木星の印がいまの位置、白い線がその日の動き、数字は時刻です。図に触れると、その場所の CML・Io位相・領域名を表示します。</li>
       <li>白い枠が Io-A・Io-B・Io-C の領域です。枠の外は non-Io-A などと表示します。</li>
       <li>一覧は、木星が Io-A・B・C の領域に入り、しかも観測地点の地平線より上にある時間帯です（14 日間、10 分以上のもの）。タップすると、カウントダウンの目標を切り替えられます。</li>
+      <li>「木星電波カレンダー」は、今日から 30 日間の予測を 1 日 1 行で表示します。横が時刻、線の長さが継続時間、数字が最大仰角（°）です。背景の明るい部分は昼です。昼の時間帯の表示は、一覧と同じチェックで切り替わります。</li>
       <li>確率による予測なので、領域に入っても必ず電波が出るとは限りません。昼は電離層や混信の影響を受けやすく、🌙 夜の時間帯が受信に向いています。そのため、全体が昼の時間帯は、はじめは一覧に表示しません。「☀ 昼は表示しない」のチェックを外すと表示します。</li>
       <li>「開始」を押すと、目標の 5 分前から 10 秒ごとに「あと○秒」と読み上げます。時間帯に入った後は 10 分ごと、最後の 5 分は 1 分ごとに、終了までの時間を読み上げます。</li>
       <li>「📢 状況」を押すと、いまの CML・Io位相・領域と、目標までの時間を読み上げます。</li>
@@ -303,6 +316,7 @@
       <li>Colors on the map show how likely emission is (red = most likely). The Jupiter marker is the current position, the white line is the track for the day, and the numbers are times. Touch the map to read the CML, Io phase and region at that point.</li>
       <li>The white boxes are the Io-A, Io-B and Io-C regions. Outside the boxes the region is shown as non-Io-A and so on.</li>
       <li>The list shows periods when Jupiter is in the Io-A, B or C region and above the horizon at the observer (14 days, 10 minutes or longer). Tap one to make it the countdown target.</li>
+      <li>“Jupiter Radio Calendar” shows the forecast for 30 days from today, one row per day. The horizontal axis is the time of day, the length of a bar is the duration, and the number is the maximum elevation in degrees. The lighter background is daytime. Daytime periods follow the same checkbox as the list.</li>
       <li>This is a statistical prediction: emission is not guaranteed. Daytime reception suffers from the ionosphere and interference, so 🌙 night periods are better. Periods entirely in daytime are hidden at first; uncheck “☀ Hide daytime” to show them.</li>
       <li>After “Start”, the remaining seconds are announced every 10 seconds from 5 minutes before the target. During the period, the time to the end is announced every 10 minutes, and every minute in the last 5 minutes.</li>
       <li>“📢 Status” announces the current CML, Io phase and region, and the time to the target.</li>
@@ -416,6 +430,7 @@
   const LEAD_SEC = 300;      // 何秒前から読み上げるか
   const STEP_SEC = 10;       // 読み上げ間隔（秒）
   const DAYS     = 14;       // 予測期間
+  const CAL_DAYS = 30;       // カレンダーの日数（今日から）
   const MIN_LEN  = 10 * 60000;   // これより短い時間帯は一覧に出さない
 
   const $ = id => document.getElementById(id);
@@ -458,6 +473,8 @@
       badCoord: '※ 緯度は 0〜90、経度は 0〜180 の数字で入力してください。',
       passTitle: (n, z) => `Io-A・B・C の予測（${n}・${DAYS} 日間・${z}）`,
       obsText: (n, c) => `${n}（${c}）`,
+      calTitle: z => `木星電波カレンダー（${CAL_DAYS} 日間・${z}）`, calNight: '夜', calDay: '昼', calNum: '数字は最大仰角（°）',
+      calHint: '線をタップすると、時刻・長さ・最大仰角を表示します。',
       noPass: `今後 ${DAYS} 日間に該当する時間帯はありません`, hideDay: n => `☀ 昼は表示しない（${n} 件）`, passDate: ms => `${md(ms)}(${'日月火水木金土'[P(ms).getUTCDay()]})`,
       passDir: e => `${durText(e.end - e.start)}<br>最大仰角 ${e.maxEl.toFixed(0)}° ${dir(e.maxAz)}`, nowTag: 'いま',
       alertNoPass: '目標の時間帯がありません',
@@ -497,6 +514,8 @@
       badCoord: '※ Enter numbers: latitude 0–90, longitude 0–180.',
       passTitle: (n, z) => `Io-A / B / C forecast (${n} · ${DAYS} days · ${z})`,
       obsText: (n, c) => `${n} (${c})`,
+      calTitle: z => `Jupiter Radio Calendar (${CAL_DAYS} days · ${z})`, calNight: 'Night', calDay: 'Day', calNum: 'Number: max elevation (°)',
+      calHint: 'Tap a bar to see its time, duration and maximum elevation.',
       noPass: `No periods in the next ${DAYS} days`, hideDay: n => `☀ Hide daytime (${n})`, passDate: ms => `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[P(ms).getUTCDay()]} ${md(ms)}`,
       passDir: e => `${durText(e.end - e.start)}<br>Max elev ${e.maxEl.toFixed(0)}° (${dir(e.maxAz)})`, nowTag: 'Now',
       alertNoPass: 'There is no target period',
@@ -687,7 +706,7 @@
     const STEP = 4 * 60000, now = Date.now(), out = [];
     let cur = null, prev = now - 5 * 3600000, pk = inSource(prev);   // 途中から始まっている時間帯も拾う
     if (pk) cur = { key: pk, start: prev };
-    for (let m = prev + STEP; m <= now + DAYS * 86400000; m += STEP) {
+    for (let m = prev + STEP; m <= now + CAL_DAYS * 86400000; m += STEP) {
       const k = inSource(m);
       if (k !== pk) {
         if (cur) { cur.end = edge(prev, m, pk); out.push(cur); cur = null; }
@@ -708,7 +727,7 @@
       return e;
     });
   }
-  let allEvents = [];
+  let allEvents = [], calEvents = [];      // 一覧の 14 日分と、カレンダーの 30 日分
   // 「昼は表示しない」：時間帯の全体が昼のものを、一覧とカウントダウンの目標から外す（既定はオン）
   const DAY_KEY = 'jupiter-radio-tracker-hide-day';
   let hideDay = true;
@@ -1009,6 +1028,7 @@
 
   // ---------- 一覧と目標 ----------
   function renderEvents() {
+    drawCal();
     const now = Date.now(), el = $('passList'), list = shownEvents();
     $('hideDayText').textContent = t('hideDay', allEvents.filter(e => e.light === 'day').length);
     if (!list.length) { el.innerHTML = `<div class="no-data">${t('noPass')}</div>`; return; }
@@ -1036,12 +1056,105 @@
   $('passList').addEventListener('click', pickEvent);
   $('passList').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickEvent(e); } });
 
+  // ---------- 木星電波カレンダー ----------
+  // 縦が日付（今日から 30 日）、横が 0〜24 時。線の長さが継続時間、数字が最大仰角
+  const CAL = { l: 70, r: 7, t: 18, b: 16, row: 19 };
+  let calBars = [], calSel = null, sunCache = null, calDrawn = 0, calLabels = [];
+  function calDaysList() {
+    const d = P(Date.now()), y = d.getUTCFullYear(), m = d.getUTCMonth(), dd = d.getUTCDate();
+    return [...Array(CAL_DAYS)].map((_, i) => ({ start: unP(Date.UTC(y, m, dd + i)), end: unP(Date.UTC(y, m, dd + i + 1)) }));
+  }
+  function calSun(days) {                   // 夜の範囲。10 分ごとに調べて、同じ地点・同じ日なら使い回す
+    const key = [obs.lat, obs.lon, days[0].start].join();
+    if (!sunCache || sunCache.key !== key)
+      sunCache = { key, rows: days.map(d => [...Array(144)].map((_, i) => sunEl(d.start + (d.end - d.start) * (i + 0.5) / 144) < -0.8)) };
+    return sunCache.rows;
+  }
+  function drawCal() {
+    const cv = $('cal'), W = cv.parentElement.clientWidth - parseFloat(getComputedStyle(cv.parentElement).paddingLeft) * 2, H = CAL.t + CAL.row * CAL_DAYS + CAL.b;
+    calDrawn = Date.now();
+    if (W < 100) return;
+    cv.style.height = H + 'px';
+    const ctx = prep(cv, W, H), pw = W - CAL.l - CAL.r, days = calDaysList(), sun = calSun(days), now = Date.now();
+    const X = f => CAL.l + f * pw, Y = i => CAL.t + i * CAL.row;
+    days.forEach((d, i) => {
+      ctx.fillStyle = '#2b3060'; ctx.fillRect(CAL.l, Y(i), pw, CAL.row - 1);        // 昼
+      ctx.fillStyle = '#0b0b20';
+      sun[i].forEach((n, k) => { if (n) ctx.fillRect(X(k / 144), Y(i), pw / 144 + 0.5, CAL.row - 1); });
+      const wd = P(d.start).getUTCDay();
+      ctx.font = `${i ? '' : 'bold '}11px sans-serif`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = wd === 0 ? '#fca5a5' : wd === 6 ? '#93c5fd' : '#d5d9f5';
+      ctx.fillText(t('passDate', d.start), CAL.l - 5, Y(i) + CAL.row / 2);
+    });
+    ctx.font = '10px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#b0b6e0'; ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let h = 0; h <= 24; h += 3) {
+      ctx.fillText(h, X(h / 24), CAL.t - 8); ctx.fillText(h, X(h / 24), Y(CAL_DAYS) + 8);
+      ctx.moveTo(X(h / 24), CAL.t); ctx.lineTo(X(h / 24), Y(CAL_DAYS) - 1);
+    }
+    ctx.stroke();
+    calBars = [];
+    const list = hideDay ? calEvents.filter(e => e.light !== 'day') : calEvents;
+    if (calSel) calSel = list.find(e => e.key === calSel.key && Math.abs(e.start - calSel.start) < 60000) || null;
+    for (const e of list) {
+      const segs = [];                     // 0 時をまたぐときは 2 日に分ける
+      days.forEach((d, i) => {
+        const a = Math.max(e.start, d.start), b = Math.min(e.end, d.end);
+        if (b > a) segs.push({ e, i, x0: X((a - d.start) / (d.end - d.start)), x1: X((b - d.start) / (d.end - d.start)) });
+      });
+      if (!segs.length) continue;
+      const y = g => Y(g.i) + 2, h = CAL.row - 5;
+      for (const g of segs) {
+        ctx.fillStyle = REGIONS[e.key].color; ctx.fillRect(g.x0, y(g), Math.max(2, g.x1 - g.x0 - 0.5), h);
+        if (e === calSel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(g.x0, y(g), Math.max(2, g.x1 - g.x0 - 0.5), h); }
+      }
+      calBars.push(...segs);
+    }
+    // 最大仰角の数字：線の中 → 線の右 → 左 → 小さい字で線の中、の順に、ほかの線や数字と重ならない場所へ書く
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const put = [], free = (i, a, b, e) => a >= CAL.l && b <= W && !calBars.some(g => g.i === i && g.e !== e && g.x0 < b && g.x1 > a) && !put.some(q => q.i === i && q.a < b && q.b > a);
+    const evs = [...new Set(calBars.map(g => g.e))].map(e => {
+      const segs = calBars.filter(g => g.e === e).sort((p, q) => (q.x1 - q.x0) - (p.x1 - p.x0)), s = e.maxEl.toFixed(0);
+      return { e, segs, s, long: segs[0].x1 - segs[0].x0 };
+    }).sort((p, q) => q.long - p.long);    // 線の中に入るものから決める
+    for (const { e, segs, s } of evs) {
+      let spot = null;
+      for (const [size, where] of [[11, 'in'], [11, 'right'], [11, 'left'], [9, 'in'], [9, 'right'], [9, 'left'], [9, 'any']]) {
+        ctx.font = `bold ${size}px sans-serif`;
+        const w = ctx.measureText(s).width;
+        for (const g of segs) {
+          const x = where === 'right' ? g.x1 + 2 : where === 'left' ? g.x0 - w - 2 : (g.x0 + g.x1 - w) / 2;
+          if (where === 'any' || (where === 'in' ? g.x1 - g.x0 >= w + 1 : free(g.i, x, x + w, e))) { spot = { g, x, w, inside: where === 'in' || where === 'any' }; break; }
+        }
+        if (spot) break;
+      }
+      put.push({ i: spot.g.i, a: spot.x, b: spot.x + spot.w, e });
+      ctx.fillStyle = spot.inside ? '#08081a' : REGIONS[e.key].color;
+      ctx.fillText(s, spot.x, Y(spot.g.i) + 2 + (CAL.row - 5) / 2 + 0.5);
+    }
+    calLabels = put;
+    const nx = X((now - days[0].start) / (days[0].end - days[0].start));             // 現在時刻
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(nx, Y(0) - 1); ctx.lineTo(nx, Y(1)); ctx.stroke();
+    cv.setAttribute('aria-label', t('calTitle', zone()));
+    $('calTitle').textContent = t('calTitle', zone());
+    $('calLeg').innerHTML = Object.entries(REGIONS).map(([k, v]) => `<span><i style="background:${v.color}"></i>Io-${k}</span>`).join('')
+      + `<span><i style="background:#0b0b20;outline:1px solid #4a5296"></i>${t('calNight')}</span><span><i style="background:#2b3060"></i>${t('calDay')}</span><span>${t('calNum')}</span>`;
+    $('calInfo').innerHTML = calSel ? `<b style="color:${REGIONS[calSel.key].color}">${srcText(calSel)}</b> ${t('passDate', calSel.start)} ${hm(calSel.start)} – ${hm(calSel.end)}<br>${t('passDir', calSel).replace('<br>', ' · ')}` : t('calHint');
+  }
+  $('cal').addEventListener('click', ev => {
+    const b = $('cal').getBoundingClientRect(), x = ev.clientX - b.left, i = Math.floor((ev.clientY - b.top - CAL.t) / CAL.row);
+    const gap = g => Math.max(g.x0 - x, x - g.x1, 0);
+    const hit = calBars.filter(g => g.i === i && gap(g) < 16).sort((p, q) => gap(p) - gap(q))[0];
+    calSel = hit ? hit.e : null; drawCal();
+  });
+
   // 予測を作り直す。選んでいた目標は、同じ時間帯が残っていれば引き継ぐ
   let computedAt = 0;
   function recompute() {
     computedAt = Date.now();
     const old = target;
-    allEvents = computeEvents();
+    calEvents = computeEvents();
+    allEvents = calEvents.filter(e => e.start < computedAt + DAYS * 86400000);
     const list = shownEvents();
     target = (old && list.find(e => e.key === old.key && e.start < old.end && e.end > old.start)) || list[0] || null;
     renderEvents(); showTarget();
@@ -1249,7 +1362,7 @@
     if (!timer && now >= restUntil) {
       if (now - computedAt > 3600000 || (target && target.end <= now)) recompute(); else showCount();
     }
-    if (document.visibilityState === 'visible') { refresh(); fitMap(); }
+    if (document.visibilityState === 'visible') { refresh(); fitMap(); if (now - calDrawn > 60000) drawCal(); }   // カレンダーの現在時刻の線は 1 分ごと
   }, 1000);
 </script>
 </body>
